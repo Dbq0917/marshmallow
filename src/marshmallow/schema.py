@@ -35,6 +35,7 @@ from marshmallow.orderedset import OrderedSet
 from marshmallow.utils import (
     get_value,
     is_collection,
+    is_path_prefix,
     is_sequence_but_not_string,
     set_value,
 )
@@ -976,8 +977,25 @@ class Schema(metaclass=SchemaMeta):
                 if set_operation == "union":
                     new_options |= self.set_class(original_options)
                 if set_operation == "intersection":
-                    new_options &= self.set_class(original_options)
+                    new_options = self.__intersect_field_names(
+                        new_options, original_options
+                    )
             setattr(self.declared_fields[key], option_name, new_options)
+
+    def __intersect_field_names(self, field_names, other_field_names):
+        """Intersect two collections of possibly dot-delimited field names.
+
+        A name selects itself and all of its descendants, so when one name is
+        a prefix of the other, the more specific name is kept.
+        """
+        result = self.set_class()
+        for name in field_names:
+            for other in other_field_names:
+                if is_path_prefix(other, name):
+                    result.add(name)
+                elif is_path_prefix(name, other):
+                    result.add(other)
+        return result
 
     def _init_fields(self) -> None:
         """Update self.fields, self.load_fields, and self.dump_fields based on schema options.

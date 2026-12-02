@@ -843,6 +843,29 @@ def test_nested_only_empty_inheritance():
     assert "baz" not in child
 
 
+def test_nested_only_intersection_keeps_dotted_path():
+    class LocationSchema(Schema):
+        city = fields.Raw()
+        country = fields.Raw()
+
+    class AuthorSchema(Schema):
+        name = fields.Raw()
+        location = fields.Nested(LocationSchema)
+
+    class ContentSchema(Schema):
+        author = fields.Nested(AuthorSchema, only=("location",))
+
+    data = {
+        "author": {
+            "name": "Octavia Butler",
+            "location": {"city": "Pasadena", "country": "US"},
+        }
+    }
+    assert ContentSchema(only=("author.location.city",)).dump(data) == {
+        "author": {"location": {"city": "Pasadena"}}
+    }
+
+
 def test_nested_exclude():
     class ChildSchema(Schema):
         foo = fields.Raw()
@@ -1071,6 +1094,23 @@ def test_nested_instance_only():
     assert loaded == album
     full_album = {"title": "Hunky Dory", "artist": {"first": "David", "last": "Bowie"}}
     assert schema.dump(full_album) == album
+
+
+def test_nested_instance_load_only_and_dump_only_from_parent():
+    class ArtistSchema(Schema):
+        first = fields.Str()
+        last = fields.Str()
+
+    class AlbumSchema(Schema):
+        title = fields.Str()
+        artist = fields.Nested(ArtistSchema())
+
+    album = {"title": "Hunky Dory", "artist": {"first": "David", "last": "Bowie"}}
+    dumped = AlbumSchema(load_only=("artist.first",)).dump(album)
+    assert dumped == {"title": "Hunky Dory", "artist": {"last": "Bowie"}}
+    with pytest.raises(ValidationError) as excinfo:
+        AlbumSchema(dump_only=("artist.first",)).load(album)
+    assert excinfo.value.messages == {"artist": {"first": ["Unknown field."]}}
 
 
 def test_nested_instance_exclude():

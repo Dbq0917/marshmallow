@@ -146,6 +146,11 @@ def set_value(dct: dict[str, typing.Any], key: str, value: typing.Any):
         dct[key] = value
 
 
+def is_path_prefix(prefix: str, path: str) -> bool:
+    """Return whether one dot-delimited path is a prefix of another."""
+    return path == prefix or path.startswith(f"{prefix}.")
+
+
 def callable_or_raise(obj):
     """Check that an object is callable, else raise a :exc:`TypeError`."""
     if not callable(obj):
